@@ -11,7 +11,7 @@ for s in range(32):
   a,b=r+dr,f+df;c,d=a+dr,b+df
   ST.append(a*4+(b>>1)if 0<=a<8 and 0<=b<8 else -1)
   JP.append(c*4+(d>>1)if 0<=c<8 and 0<=d<8 else -1)
- v=[0,0,2,4,7,11,16,0][r]
+ v=[0,0,2,4,7,11,16,20][r]
  if 2<=r<=5 and 2<=f<=5:v+=3
  if f<1 or f>6:v-=1
  if r==0:v+=8 if f in(2,6)else 4 if f==4 else 0
@@ -63,11 +63,13 @@ def ev(S):
    else:m+=sg*100;p+=sg*PM[i]
  sc=m+p+int(m*(24-S[0].bit_count()-S[1].bit_count())/96)
  return sc if S[3]==0 else -sc
-TT={};ND=[0];CAPN=2600
+TT={};ND=[0];CAPN=4000
 class TO(Exception):pass
 def scf(S,mv,tm):
  if mv==tm:return 1<<30
- return 10000+cv(S,mv[2])if mv[2]else 0
+ if mv[2]:return 10000+cv(S,mv[2])
+ s,t,_,_=mv
+ return PK[t]if S[2]>>s&1 else PM[t if S[3]==0 else 31-t]
 def srch(S,d,a,b,ply,gp):
  if S[4]>=40:return 0
  ms=gen(S[0],S[1],S[2],S[3])
