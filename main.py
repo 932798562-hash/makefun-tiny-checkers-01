@@ -1,141 +1,169 @@
-import json,urllib.request as q
-from os import environ
-U=environ["MAKEFUN_ENV_URL"]
-def post(p,b):
- r=q.Request(U+p,data=json.dumps(b).encode())
- with q.urlopen(r) as x:return json.load(x)
-ST=[];JP=[];PM=[];PK=[];SQ={}
-for s in range(32):
- r=s>>2;f=((s&3)<<1)|(r&1)
- for dr,df in((1,-1),(1,1),(-1,-1),(-1,1)):
-  a,b=r+dr,f+df;c,d=a+dr,b+df
-  ST.append(a*4+(b>>1)if 0<=a<8 and 0<=b<8 else -1)
-  JP.append(c*4+(d>>1)if 0<=c<8 and 0<=d<8 else -1)
- v=[0,0,2,4,7,11,16,20][r]
- if 2<=r<=5 and 2<=f<=5:v+=3
- if f<1 or f>6:v-=1
- if r==0:v+=8 if f in(2,6)else 4 if f==4 else 0
- PM.append(v);PK.append(3*(min(f,7-f)+min(r,7-r))-6)
+import os,json,urllib.request as u
+R=range(32)
+RK=[s>>2 for s in R]
+FL=[(s&3)*2+(RK[s]&1) for s in R]
+ST=[-1]*128
+JP=[-1]*128
+DS=((0,1),(2,3),(0,1,2,3))
+M=10**9
+RB=[0,0,2,4,7,11,16,20]
+MN=[0]*32
+KG=[0]*32
+SQ={}
+for s in R:
+ r=RK[s];f=FL[s];v=RB[r]
  SQ[chr(97+f)+str(r+1)]=s
-def jmp(st,sq,kg,d0,d1,occ,th,tk,cr,out):
- any=0
- for d in range(d0,d1+1):
-  ln=JP[sq*4+d]
-  if ln<0 or occ>>ln&1:continue
-  md=ST[sq*4+d]
-  if not th>>md&1:continue
-  any=1;t=tk|1<<md
-  if not kg and cr>>ln&1:out.append((st,ln,t,1))
-  else:jmp(st,ln,kg,d0,d1,occ&~(1<<md),th&~(1<<md),t,cr,out)
- if not any and tk:out.append((st,sq,tk,0))
-def gen(B,W,K,sd):
- us,th=(B,W)if sd==0 else(W,B);cr=0xF0000000 if sd==0 else 15;caps=[];steps=[];m=us
- while m:
-  l=m&-m;s=l.bit_length()-1;m^=l;kg=1 if K>>s&1 else 0
-  d0=0 if kg or sd==0 else 2;d1=3 if kg or sd==1 else 1
-  jmp(s,s,kg,d0,d1,(us|th)&~l,th,0,cr,caps)
-  for d in range(d0,d1+1):
-   t=ST[s*4+d]
-   if t>=0 and not(us|th)>>t&1:steps.append((s,t,0,1 if not kg and cr>>t&1 else 0))
- return caps or steps
-def mk(S,mv):
- fr,to,cp,cr=mv;u=(S[0],S[1],S[2],S[4]);mb=(1<<fr)|(1<<to)
- if S[3]==0:S[0]^=mb;S[1]&=~cp
- else:S[1]^=mb;S[0]&=~cp
- K=S[2]&~cp
- if K>>fr&1:K^=mb
- elif cr:K|=1<<to
- S[2]=K;S[4]=0 if cp else S[4]+1;S[3]^=1
- return u
-def un(S,mv,u):
- S[0],S[1],S[2],S[4]=u;S[3]^=1
-def cv(S,cp):
- v=0
- while cp:
-  l=cp&-cp;cp^=l;v+=150 if S[2]>>(l.bit_length()-1)&1 else 100
- return v
-def ev(S):
- m=0;p=0
- for x,sg in((S[0],1),(S[1],-1)):
-  while x:
-   l=x&-x;s=l.bit_length()-1;x^=l;i=s if sg>0 else 31-s
-   if S[2]>>s&1:m+=sg*150;p+=sg*PK[i]
-   else:m+=sg*100;p+=sg*PM[i]
- sc=m+p+int(m*(24-S[0].bit_count()-S[1].bit_count())/96)
- return sc if S[3]==0 else -sc
-TT={};ND=[0];CAPN=4000
-class TO(Exception):pass
-def scf(S,mv,tm):
- if mv==tm:return 1<<30
- if mv[2]:return 10000+cv(S,mv[2])
- s,t,_,_=mv
- return PK[t]if S[2]>>s&1 else PM[t if S[3]==0 else 31-t]
-def srch(S,d,a,b,ply,gp):
- if S[4]>=40:return 0
- ms=gen(S[0],S[1],S[2],S[3])
- if not ms:return -100000+ply
- if gp>=400:return 0
- cp=ms[0][2]!=0
- if d<=0 and not cp:return ev(S)
+ if 2<=r<=5 and 2<=f<=5:v+=3
+ if f in(0,7):v-=1
+ if r==0:v+=8 if f in(2,6) else 4*(f==4)
+ MN[s]=v
+ KG[s]=3*(min(f,7-f)+min(r,7-r))-6
+ for d in R[:4]:
+  a=1 if d<2 else -1;b=-1 if d%2==0 else 1
+  if 0<=r+a<8 and 0<=f+b<8:
+   ST[s*4+d]=(r+a)*4+(f+b)//2
+   if 0<=r+2*a<8 and 0<=f+2*b<8:JP[s*4+d]=(r+2*a)*4+(f+2*b)//2
+TT={}
+ND=[0]
+GP=[0]
+class BO(Exception):pass
+def nd():
  ND[0]+=1
- if ND[0]>CAPN:raise TO
- key=(S[0],S[1],S[2],S[3],S[4]);e=TT.get(key);tm=None;a0=a
+ if ND[0]>8000:raise BO
+def cv(m,K):
+ c=0;x=m[2]
+ while x:
+  y=x&-x;i=y.bit_length()-1;x^=y;c+=150 if K>>i&1 else 100
+ return c
+def cs(A,B,K,q,g,c,o,sd,z):
+ n=0
+ for d in DS[2 if g else sd]:
+  m=ST[q*4+d];l=JP[q*4+d]
+  if m<0 or l<0:continue
+  if not(B>>m&1)or(A|B)>>l&1:continue
+  n=1
+  a=A&~(1<<q)|1<<l;b=B&~(1<<m);k=K&~(1<<m)
+  if g:k&=~(1<<q);k|=1<<l
+  w=c|(1<<m)
+  if not g and RK[l]==7-7*sd:z.append((o,l,w,1))
+  else:cs(a,b,k,l,g,w,o,sd,z)
+ if not n and c:z.append((o,q,c,0))
+def gen(B,W,K,sd):
+ e=B if sd==0 else W
+ p=[];q=[]
+ for s in R:
+  if not e>>s&1:continue
+  g=K>>s&1
+  cs(e,W if sd==0 else B,K,s,g,0,s,sd,p)
+  for d in DS[2 if g else sd]:
+   t=ST[s*4+d]
+   if t>=0 and not(B|W)>>t&1:q.append((s,t,0,1 if not g and RK[t]==7-7*sd else 0))
+ return p or q
+def G(S):return gen(S[0],S[1],S[2],S[3])
+def mk(S,m):
+ v=tuple(S);f,t,c,r=m;o=S[3]
+ S[o]^=(1<<f)|(1<<t);S[1-o]&=~c;S[2]&=~c
+ if S[2]>>f&1:S[2]^=(1<<f)|(1<<t)
+ elif r:S[2]|=1<<t
+ S[4]=0 if c else S[4]+1
+ S[3]^=1
+ return v
+def un(S,m,v):S[:]=v
+def ev(B,W,K,sd):
+ s=0;n=0
+ for x,g in((B,1),(W,-1)):
+  while x:
+   y=x&-x;i=y.bit_length()-1;x^=y;n+=1;j=i if g>0 else 31-i
+   s+=g*(150+KG[j] if K>>i&1 else 100+MN[j])
+ s+=s*(24-n)//96
+ return s if sd==0 else -s
+def ok(v,b,S):
+ return sorted(v,key=lambda m:M-1 if m==b else 10000+cv(m,S[2]) if m[2] else 500+(KG[m[1]] if S[2]>>m[0]&1 else MN[m[1]] if S[3]==0 else MN[31-m[1]]),reverse=True)
+def qs(S,a,b,p):
+ if S[4]>=40 or p+GP[0]>=400:return 0
+ nd()
+ v=G(S)
+ if not v:return -100000+p
+ e=ev(S[0],S[1],S[2],S[3])
+ if e>=b:return e
+ a=max(a,e)
+ c=[m for m in v if m[2]or m[3]]
+ if not c:return a
+ for m in sorted(c,key=lambda m:-cv(m,S[2])):
+  w=mk(S,m);x=-qs(S,-b,-a,p+1);un(S,m,w)
+  if x>=b:return x
+  if x>a:a=x
+ return a
+def sr(S,d,a,b,p):
+ if S[4]>=40 or p+GP[0]>=400:return 0
+ nd()
+ if d<=0:return qs(S,a,b,p)
+ k=(S[0],S[1],S[2],S[3],S[4])
+ e=TT.get(k);g=None
+ A=a;D=b
  if e:
-  tm=e[3]
+  g=e[3]
   if e[0]>=d:
-   v=e[1]
-   if e[2]==0:return v
-   if e[2]==1:a=max(a,v)
-   else:b=min(b,v)
-   if a>=b:return v
- ms.sort(key=lambda z:scf(S,z,tm),reverse=True)
- best=-200000;bm=None
- for mv in ms:
-  u=mk(S,mv);v=-srch(S,d-1,-b,-a,ply+1,gp+1);un(S,mv,u)
-  if v>best:best,bm=v,mv
-  if v>a:a=v
+   if e[2]==0:return e[1]
+   if e[2]==1:a=max(a,e[1])
+   else:b=min(b,e[1])
+   if a>=b:return e[1]
+ v=G(S)
+ if not v:return -100000+p
+ z=-M;y=None
+ for m in ok(v,g,S):
+  w=mk(S,m);x=-sr(S,d-1,-b,-a,p+1);un(S,m,w)
+  if x>z:z=x;y=m
+  if z>a:a=z
   if a>=b:break
- fl=2 if best<=a0 else 1 if best>=b else 0
- TT[key]=(d,best,fl,bm)
- return best
-def choose(S,gp):
+ TT[k]=(d,z,2 if z<=A else 1 if z>=D else 0,y)
+ return z
+def choose(S,pl):
+ GP[0]=pl
  if len(TT)>500000:TT.clear()
- ms=gen(S[0],S[1],S[2],S[3])
- if len(ms)==1:return ms[0]
- best=ms[0];d=1
- while d<60:
-  ND[0]=0;a=-200000;bv=-200000;bm=None
-  try:
-   for mv in sorted(ms,key=lambda z:scf(S,z,best),reverse=True):
-    u=mk(S,mv);v=-srch(S,d-1,-200000,-a,1,gp+1);un(S,mv,u)
-    if v>bv:bv,bm=v,mv
-    if v>a:a=v
-  except TO:break
-  best=bm
-  if bv>90000:break
-  d+=1
- return best
-def totext(mv,legal):
- fr,to,cp=mv[0],mv[1],mv[2];fb=legal[0]
- for t in legal:
-  sq=[SQ[t[i:i+2]]for i in range(0,len(t),2)]
-  if sq[0]!=fr or sq[-1]!=to:continue
-  fb=t;cm=0
-  for x,y in zip(sq,sq[1:]):
-   if abs((x>>2)-(y>>2))==2:cm|=1<<[ST[x*4+d]for d in range(4)if JP[x*4+d]==y][0]
-  if cm==cp:return t
- return fb
+ v=tuple(S)
+ try:
+  m=G(S)
+  if not m:return None
+  if len(m)==1:return m[0]
+  b=m[0]
+  for d in range(1,61):
+   ND[0]=0
+   try:
+    a=-M;y=None
+    for n in ok(m,b,S):
+     w=mk(S,n);x=-sr(S,d-1,-M,-a,1);un(S,n,w)
+     if x>a:a=x;y=n
+    b=y
+    if a>90000:break
+   except BO:break
+  return b
+ finally:S[:]=v
 def main():
- while True:
-  g=post("/game",{})
-  if g["status"]=="done":break
-  while g["status"]=="your_move":
-   f=g["position"].split();B=W=K=0
-   for s,ch in enumerate(f[0]):
-    if ch==".":continue
-    if ch in"bB":B|=1<<s
-    else:W|=1<<s
-    if ch.isupper():K|=1<<s
-   S=[B,W,K,0 if f[1]=="b" else 1,int(f[2])]
-   g=post("/move",{"game":g["game"],"move":totext(choose(S,g["plies"]),g["legal_moves"])})
+ U=os.environ["MAKEFUN_ENV_URL"]
+ def P(p,b):
+  r=u.Request(U+p,data=json.dumps(b).encode())
+  return json.load(u.urlopen(r))
+ g=P("/game",{});gp=0;i=None
+ while g["status"]!="done":
+  if g["status"]!="your_move":g=P("/game",{});continue
+  if g["game"]!=i:i=g["game"];gp=0
+  f=g["position"].split();B=W=K=0
+  for s,h in enumerate(f[0]):
+   if h==".":continue
+   if h in"bB":B|=1<<s
+   else:W|=1<<s
+   if h.isupper():K|=1<<s
+  S=[B,W,K,0 if f[1]=="b" else 1,int(f[2])]
+  m=choose(S,gp);t=None
+  if m:
+   for x in g["legal_moves"]:
+    q=[SQ[x[j:j+2]]for j in R[::2]if j<len(x)];c=0
+    for a,y in zip(q,q[1:]):
+     if abs(RK[a]-RK[y])==2:
+      for d in R[:4]:
+       if JP[a*4+d]==y:c|=1<<ST[a*4+d]
+    if(q[0],q[-1],c)==m[:3]:t=x;break
+  g=P("/move",{"game":g["game"],"move":t or g["legal_moves"][0]})
+  gp+=2
 main()
