@@ -79,16 +79,14 @@ def ef(B,W,K,sd):
  return s if sd==0 else -s
 def od(v,b,S):
  return sorted(v,key=lambda m:I-1 if m==b else 10000+ct(m,S[2]) if m[2] else 500+(C[m[1]] if S[2]>>m[0]&1 else H[m[1]] if S[3]==0 else H[31-m[1]]),reverse=True)
+# qq has no stand-pat: captures are compulsory, a forced capture can lose
 def qq(S,a,b,p):
  if S[4]>=40 or p+O[0]>=400:return 0
  nn()
  v=GG(S)
  if not v:return -100000+p
- e=ef(S[0],S[1],S[2],S[3])
- if e>=b:return e
- a=max(a,e)
  c=[m for m in v if m[2]or m[3]]
- if not c:return a
+ if not c:return ef(S[0],S[1],S[2],S[3])
  for m in sorted(c,key=lambda m:-ct(m,S[2])):
   w=mv(S,m);x=-qq(S,-b,-a,p+1);ub(S,m,w)
   if x>=b:return x
